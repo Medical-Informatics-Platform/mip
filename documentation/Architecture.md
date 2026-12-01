@@ -18,40 +18,42 @@ The MIP is designed following an N-Tier paradigm. Multiple tiers are identified 
   - **MIP Federated** offers federated analysis over anonymized data, across multiple hospitals
 
 
-### Analysis workflow and notebook workspace
+### Analysis workflow
 
-The redesigned Experiment Studio brings data exploration, Data Handling,
-algorithm configuration, execution, and result review into one guided workflow.
-Data Handling includes cohort filters, missing-value and outlier treatment,
-filter-based categorical columns, and reusable K-means cluster columns. The
-experiments dashboard organizes saved analyses in folders and supports result
-comparison and export.
-
-JupyterLab provides a second entry point for researchers who want to compose
-analyses in Python. The new **mip-jupyter** component packages the notebook
-workspace, `mip` Python client, and JupyterHub and single-user images. Examples come from the
-public `mip-examples` repo, synced by mip-infra onto one read-only volume that the notebook
-operator mounts.
-The client sends requests through **platform-backend**, which applies platform
-access controls and delegates federated computation to **Exaflow**:
+Researchers use the **Analysis Studio** in the portal or `mip-client` from a
+Jupyter notebook or Python script. Both entry points call **platform-backend**
+over HTTP. The backend applies platform access controls, exchanges analysis
+requests and results with the **Exaflow controller** over RabbitMQ, and reads
+specifications and metadata from Exaflow over HTTP.
 
 ```text
-Experiment Studio -> platform-backend -> Exaflow -> participating data sites
-Jupyter notebook -> mip Python client -> platform-backend -> Exaflow
+Analysis Studio or mip-client <-- HTTP --> platform-backend
+platform-backend <-- HTTP specifications and metadata --> Exaflow controller
+platform-backend <-- RabbitMQ analysis requests and replies --> Exaflow controller
+Exaflow controller <-- gRPC --> workers at participating sites
 ```
 
-Both interfaces use the platform's analysis and specification APIs. Row-level
-clinical records remain at the data sites; notebooks receive analysis results
-through the backend.
+Workers share one role and run computations on data at their own sites. The
+aggregation server combines partial results for steps that require it. Row-level
+clinical records stay at the data sites. [RabbitMQ deployment](../deployment/kubernetes/README.md#analyses-through-rabbitmq)
 
-When configured, **Cohort Scout** provides notebook creation, editing, and
-explanation through Jupyter AI. Notebook access requires JupyterHub and
-identity-provider integration; the assistant also requires a configured model
-service. The existing diagrams below describe the core analysis architecture;
-this section adds the notebook path.
+### Analysis errors
 
-See the [component versions](Components.md) and
-[notebook guide](notebooks.md) for repository links and starting instructions.
+Exaflow distinguishes invalid inputs, insufficient usable data, and analyses
+that cannot produce a valid result, such as a model that fails to converge.
+The backend passes those explanations to clients and uses a generic message
+for unexpected internal failures. It also distinguishes an unavailable
+submission path from a timeout waiting for the result of a broker-confirmed
+submission. [Backend error handling](https://github.com/Medical-Informatics-Platform/platform-backend/blob/11.0.1/README.md#external-services)
+
+### Notebook workspace
+
+JupyterHub launches authenticated JupyterLab sessions. In `operator-api` mode,
+it calls the notebook operator's HTTPS spawn API. The operator provisions pods
+and user volumes from a `NotebookProfile` and can mount shared examples on a
+read-only volume. When configured, **Cohort Scout** helps researchers create,
+edit, and explain notebooks through Jupyter AI.
+[Notebook guide](notebooks.md) · [Notebook operator guide](notebook-operator.md)
 
 ### Data Management
 

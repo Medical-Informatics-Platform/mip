@@ -45,11 +45,11 @@ model, preparing and validating source CSVs and `CDEsMetadata.json`, and making
 them available at the data site. Source corrections and metadata changes belong
 to this process.
 
-Researchers configure **per-analysis preparation** after selecting available
-datasets. Cohort filters, missing-value and outlier handling, longitudinal
-transformations, filter-based categorical columns, and K-means cluster columns
-belong in the Experiment Studio or notebook pipeline. These operations do not
-rewrite uploaded source files.
+Researchers configure **per-analysis preparation** in the Analysis Studio or
+in a notebook pipeline after selecting datasets. The Analysis Studio can also
+create numerical PCA component columns and categorical K-means cluster columns
+for downstream analyses. These operations use the uploaded source files as
+inputs. [Preprocessing guide](algorithms.md#preprocessing)
 
 ## Concepts and Definitions
 

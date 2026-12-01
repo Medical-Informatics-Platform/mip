@@ -28,24 +28,23 @@ Now, with the Kubernetes (K8s) deployment, we have 2 main component packs, that 
 
 ### The analysis engine: Exaflow
 
-Deploy the [Exaflow 1.2.1 chart](https://github.com/madgik/exaflow/tree/1.2.1/kubernetes)
+Deploy the [Exaflow 1.4.0 chart](https://github.com/madgik/exaflow/tree/1.4.0/kubernetes)
 for the native federated pipeline:
 
-- Controller: accepts analyses and coordinates execution.
-- Local workers: load each site's datasets and execute local computations.
-- Global worker: provides the chart's global-worker service.
+- The controller consumes analysis requests from RabbitMQ and coordinates execution.
+- Workers load each site's datasets and execute local computations. Exaflow uses a 
+  single worker role and removes the dedicated global worker.
 - Aggregation server: combines partial vectors for algorithms and preprocessing
   steps that require aggregation. Keep `aggregation_server.enabled: true` for
   the full native algorithm portfolio.
 
-Flower and SMPC are optional features with separate setup requirements. The
-example below disables them and focuses on the native pipeline.
-
 ### The web and notebook stack
 
-- **platform-ui**: Experiment Studio, result visualizations, and notebook entry.
-- **platform-backend**: authenticated analysis API and experiment management.
-- **PostgreSQL**: stores platform experiments, folders, and other application state.
+- **platform-ui**: Analysis Studio, Analyses Dashboard, and notebook entry.
+- **platform-backend**: authenticated analysis API and study management.
+- **RabbitMQ** carries analysis requests and replies between platform-backend
+  and Exaflow. [Broker setup](#analyses-through-rabbitmq)
+- **PostgreSQL**: stores platform analyses, studies, and other application state.
 - **JupyterHub and single-user JupyterLab**: notebook sessions and workspaces,
   using images from **mip-jupyter**. Hub state and user homes use separate PVCs.
 - **External Keycloak**: provides authentication; this chart wires an existing
@@ -64,15 +63,13 @@ For unmanaged Exaflow clusters, the chart mounts
 `<storage.hostPath.db.localworker>/csvs` from each worker node into `/opt/csvs`.
 Each data-model directory belongs under that `csvs` directory. With the example
 below, this is `/data/<MIP_INSTANCE_OR_FEDERATION_NAME>/localworker/csvs`.
-Prepare the global worker's `csvs` directory on the master node as well.
 
 For managed Exaflow clusters, populate the CSV PVCs provisioned by the Exaflow
 chart. Data placement and backups remain the responsibility of each data site.
 The worker DuckDB database is rebuilt from these inputs on startup.
 
-Researcher filters and transformations are configured per analysis in the
-Experiment Studio or notebook pipelines. They do not replace dataset onboarding
-or alter the source CSV files.
+Researchers configure filters and transformations per analysis in the Analysis
+Studio or notebook pipelines. Site operators maintain the source CSV files.
 
 ## Configuration
 Prior to deploying it (on a microk8s K8s cluster of one or more nodes), there are a few adjustments to make in `values.yaml`. Each top-level section controls a part of the stack:
@@ -124,7 +121,7 @@ Register a Keycloak redirect URI for the Hub OAuth client:
 
 For Kubernetes, make sure the images set in `jupyterhub.image` and `jupyterhub.singleuser.image` are pushed to the configured registry or loaded onto every node that may run the pods.
 
-`jupyterhub.spawner: operator-api` removes the hub's Kubernetes access entirely. The hub creates and deletes notebooks through the notebook operator's HTTPS spawn API (`jupyterhub.operatorApi.url`, which must start with `https://`) instead of the Kubernetes API, and the chart renders no Role or RoleBinding, whatever `jupyterhub.rbac.create` says — with `jupyterhub.rbac.create: false`, remove the hand-applied Role and RoleBinding after switching. Both the `jupyterhub` ServiceAccount and the hub pod set `automountServiceAccountToken: false`, so the hub pod gets no ServiceAccount token at the standard path; it authenticates with a projected token bound to the audience `mip-notebook-operator`, which the kubelet rotates and the API server rejects, and trusts the spawn API's CA from the `mip-notebooks-ca` ConfigMap (`jupyterhub.operatorApi.caConfigMap`), which mip-infra copies into each federation. The hub picks up a rotated token or CA without a restart. This mode needs `hbpmip/mip-jupyterhub` > `0.2.1` (`0.3.0+` once released; `0.2.1` does not know `operator-api` and falls back to KubeSpawner without credentials) and the spawn API deployed by mip-infra.
+`jupyterhub.spawner: operator-api` removes the hub's Kubernetes access entirely. The hub creates and deletes notebooks through the notebook operator's HTTPS spawn API (`jupyterhub.operatorApi.url`, which must start with `https://`) instead of the Kubernetes API, and the chart renders no Role or RoleBinding, whatever `jupyterhub.rbac.create` says — with `jupyterhub.rbac.create: false`, remove the hand-applied Role and RoleBinding after switching. Both the `jupyterhub` ServiceAccount and the hub pod set `automountServiceAccountToken: false`, so the hub pod gets no ServiceAccount token at the standard path; it authenticates with a projected token bound to the audience `mip-notebook-operator`, which the kubelet rotates and the API server rejects, and trusts the spawn API's CA from the `mip-notebooks-ca` ConfigMap (`jupyterhub.operatorApi.caConfigMap`), which mip-infra copies into each federation. The hub picks up a rotated token or CA without a restart. This mode needs `hbpmip/mip-jupyterhub` `0.3.0` or later (older images do not know `operator-api` and fall back to KubeSpawner without credentials) and the spawn API deployed by mip-infra.
 
 The reachability diagram from the legacy profiles is still valid as a reference for deciding the correct public URL:
 ![MIP Reachability Scheme](../docs/MIP_Configuration.png)
@@ -139,7 +136,8 @@ If you deploy behind a reverse proxy or load balancer, forward the standard `X-F
 
 **WARNING!**: In **ANY** case, when you use an **EXTERNAL** KeyCloak service (i.e. iam.ebrains.eu), make sure that you use the correct *CLIENT_ID* and *CLIENT_SECRET* to match the MIP instance you're deploying!
 
-After tailoring `values.yaml` you can deploy the UI Helm chart. We still recommend deploying the engine Helm charts first, before installing the UI components.
+Follow the [RabbitMQ setup](#analyses-through-rabbitmq) when deploying the two
+charts. The MIP chart provisions the broker that the Exaflow controller uses.
 
 ### Using MIP from users' own computers
 
@@ -163,7 +161,7 @@ Before turning the feature on (setting `keycloak.cliClientId`), check off:
 
 - [ ] The Keycloak client settings above are verified: the sign-in settings, the federation-limited scope, and the re-authentication override and consent (ask EBRAINS).
 - [ ] `keycloak.requiredAudience` is set on the backend (step 5 under *Security settings for each federation*).
-- [ ] A platform-ui image with `prompt=login` on the account page is deployed (name the minimum version here once released).
+- [ ] platform-ui 3.1.0 is deployed and creating a token on the account page prompts the user to sign in again.
 - [ ] The revocation runbook above (*Ending a local-client sign-in*) is in place.
 
 
@@ -184,8 +182,28 @@ Do these in order; each step needs the one before it.
 
 Upgrade notes:
 
-- Users without a role on the platform client can no longer open notebooks, and users without a shared experiment's datasets can no longer read it.
-- The chart does not change image tags. `KEYCLOAK_REQUIRED_AUDIENCE` and `KEYCLOAK_ORIGIN` do nothing until you deploy images that read them.
+- Notebook access requires a role on the platform client. Access to a shared analysis requires access to its datasets.
+
+### Upgrading from 9.2.x
+
+1. Back up the platform database before upgrading. platform-backend 11.0.1
+   applies Flyway migrations V5 and V6 on startup when they are pending. V6
+   renames tables and columns. [Backup and Recovery](../docs/BackupAndRecovery.md)
+2. Update the Exaflow values. Rename `localnodes` to `worker_count`, remove
+   global-worker, Flower, and SMPC settings, and keep the aggregation server
+   enabled for the full native algorithm portfolio.
+3. If you set `EXPERIMENT_RUN_DRAFT_TTL`, rename it to `ANALYSIS_RUN_DRAFT_TTL`.
+   Give every notebook user a role on the platform's Keycloak client to avoid
+   HTTP `403` when opening a notebook.
+4. Create the shared `exaflow-rabbitmq` Secret and deploy the charts in the same
+   maintenance window. Use Exaflow 1.4.0, platform-backend 11.0.1, platform-ui
+   3.1.0, and mip-jupyter 0.3.0 together. Bring up the broker before validating
+   Exaflow and check that `GET /healthcheck/rabbitmq` returns `consuming: true`.
+   [Broker setup](#analyses-through-rabbitmq)
+5. Migrate external clients from `/services/experiments` to the new
+   `/services/analyses` and `/services/studies` contracts. Verify data discovery,
+   an analysis run, and notebook access before reopening the deployment.
+   [Backend API contracts](https://github.com/Medical-Informatics-Platform/platform-backend/blob/11.0.1/docs/context/module-index.md)
 
 ### Microk8s installation
 On a running Ubuntu (we recommend 22.04) distribution, install microk8s (we **HIGHLY** recommend to **NOT** install Docker on your Kubernetes cluster!):
@@ -224,7 +242,7 @@ For a "federated" deployment, you may want to add nodes to your cluster. "microk
 Clone the matching engine release and create an environment-specific values file:
 
 ```bash
-sudo git clone --branch 1.2.1 https://github.com/madgik/exaflow /opt/exaflow
+sudo git clone --branch 1.4.0 https://github.com/madgik/exaflow /opt/exaflow
 sudo chown -R mipadmin:mipadmin /opt/exaflow
 cp /opt/exaflow/kubernetes/values.yaml /opt/exaflow/kubernetes/my-values.yaml
 ```
@@ -235,25 +253,22 @@ namespace, federation name, paths, and worker count for your installation:
 ```yaml
 namespace: <target-namespace>
 managed_cluster: false
-localnodes: 1
+worker_count: 1
 exaflow_images:
   repository: madgik
-  version: 1.2.1
+  version: 1.4.0
 federation: <MIP_INSTANCE_OR_FEDERATION_NAME>
 aggregation_server:
   enabled: true
-flower:
-  enabled: false
-smpc:
-  enabled: false
+rabbitmq:
+  existing_secret: exaflow-rabbitmq
 storage:
   hostPath:
     db:
       localworker: /data/<MIP_INSTANCE_OR_FEDERATION_NAME>/localworker
-      globalworker: /data/<MIP_INSTANCE_OR_FEDERATION_NAME>/globalworker
 ```
 
-`localnodes` counts local workers. The chart requires one local worker per
+`worker_count` counts workers. The chart requires one worker per
 eligible host through pod anti-affinity; a single-host installation uses `1`
 and labels the same node as both master and worker. The current templates use
 `managed_cluster` to select hostPath versus CSV PVC storage; `storage.type`
@@ -281,7 +296,7 @@ backend's `engines.exaflow.url` must reach `exaflow-controller-service`; the
 existing short service name works when both charts share a namespace. For
 separate namespaces use the controller's fully qualified service DNS name.
 
-See the [Exaflow chart](https://github.com/madgik/exaflow/tree/1.2.1/kubernetes)
+See the [Exaflow chart](https://github.com/madgik/exaflow/tree/1.4.0/kubernetes)
 for the full values and templates. The old `credentials_location`,
 `db.storage_location`, `db.csvs_location`, and `controller.cleanup_file_folder`
 settings are not used by this chart.
@@ -290,7 +305,7 @@ settings are not used by this chart.
 
 MIP submits analyses to Exaflow over RabbitMQ (specifications and metadata still use `engines.exaflow.url`). The chart always deploys the in-namespace RabbitMQ 4.4.1 broker.
 
-1. Use an Exaflow build that includes [madgik/exaflow#673](https://github.com/madgik/exaflow/pull/673) and [madgik/exaflow#681](https://github.com/madgik/exaflow/pull/681). Upgrade the controller, workers, and aggregation server together. Use a platform-backend build that includes the RabbitMQ transport. Run one Exaflow controller replica and one backend replica.
+1. Use Exaflow 1.4.0 or later and platform-backend 11.0.1 or later. Upgrade the controller, workers, and aggregation server together. Run one Exaflow controller replica and one backend replica.
 2. Create the `exaflow-rabbitmq` Secret before deploying. Use a URL-safe password (`openssl rand -hex 24`): the same password is embedded in `url`, which Exaflow and the backend read, while the broker reads `username` and `password`. Keep `%2F` as the trailing vhost path so both the Java and Python AMQP clients select the default `/` vhost. The host is the in-namespace Service:
 
 ```bash
@@ -302,11 +317,24 @@ kubectl create secret generic exaflow-rabbitmq -n <namespace> \
 ```
 
 3. Deploy this chart so the RabbitMQ broker starts.
+<<<<<<< HEAD
 4. The Exaflow chart always enables RabbitMQ; there is no flag. The chart defaults `existing_secret: exaflow-rabbitmq` and `url_secret_key: url` already match this Secret. Deploy Exaflow. `GET /healthcheck/rabbitmq` on the controller must return 200 with `consuming: true`.
+=======
+4. The Exaflow chart requires the broker Secret. Its defaults `existing_secret: exaflow-rabbitmq` and `url_secret_key: url` already match this Secret. Deploy Exaflow. `GET /healthcheck/rabbitmq` on the controller must return 200 with `consuming: true`.
+>>>>>>> 453742d (feat: prepare the MIP 9.3.0 release candidate)
 5. Delivery is at least once, so an analysis can run twice after a controller crash. Broker persistence and backups are your responsibility. The StatefulSet retains its PVC when the broker is deleted or scaled down; keep that PVC until dead-letter messages are inspected.
 6. `RABBITMQ_DEFAULT_USER` and `RABBITMQ_DEFAULT_PASS` apply only on first boot with an empty volume. Rotate by running `kubectl exec -n <namespace> exaflow-rabbitmq-0 -- rabbitmqctl change_password <user> <new-password>` first, then update the Secret (`password` and `url`), then restart the Exaflow controller and platform-backend.
 7. This chart's broker is RabbitMQ 4.4.1 and writes `consumer_timeout = 7200000`, `max_message_size = 33554432`, `vm_memory_high_watermark.relative = 0.6`, and `raft.wal_max_size_bytes = 134217728` into `rabbitmq.conf` with a 2Gi memory limit. Keep those settings if tuning overrides: RabbitMQ's 30 minute consumer timeout and 16 MiB message limit make long analyses redeliver and oversized requests fail at the broker instead of returning Exaflow's `request_too_large`, and less memory risks tripping the memory alarm or OOMKills under the quorum Raft WAL, 32 MiB messages, and 256 MiB queues.
 8. Optional hardening: the Secret's user is the broker administrator and is shared by Exaflow and the backend. For stricter isolation, create a backend user, put its URL in its own Secret, and point platform-backend at that Secret with `engines.exaflow.rabbitmq.existingSecret` and `engines.exaflow.rabbitmq.urlSecretKey`. Leave `existingSecret` empty to keep using `rabbitmq.existingSecret` and the `url` key. On RabbitMQ 4.3.1 and later, including 4.4.1, `queue.declare(passive=true)` needs at least one permission (`read`, `write`, or `configure`) on `exaflow.analysis.requests`. Grant the backend user `configure` `^platform-backend\.analysis\.replies$`, `write` `^(amq\.default|platform-backend\.analysis\.replies)$`, and `read` `^(platform-backend\.analysis\.replies|exaflow\.analysis\.requests)$`.
+
+For troubleshooting, distinguish the two transport errors returned by the backend.
+
+| HTTP status | What happened |
+| --- | --- |
+| `503 Service Unavailable` | Submission failed before the broker confirmed it. Preview requests (`POST /services/analyses/preview`) also return `503` immediately when the request queue has no consumer. Regular analysis runs (`POST /services/analyses/runs`) can queue while the controller restarts if the request queue already exists. |
+| `504 Gateway Timeout` | The broker confirmed submission and no reply arrived within `EXAFLOW_RABBITMQ_REPLY_TIMEOUT` (one hour by default). Exaflow may still finish the run. |
+
+See the [backend transport settings and error behavior](https://github.com/Medical-Informatics-Platform/platform-backend/blob/11.0.1/README.md#external-services).
 
 ### Web and notebook stack deployment
 
@@ -318,7 +346,7 @@ sudo chown -R mipadmin:mipadmin /opt/mip
 cp /opt/mip/deployment/kubernetes/values.yaml /opt/mip/deployment/kubernetes/my-values.yaml
 ```
 
-Use the MIP 9.2.1 release checkout when available. Edit `my-values.yaml` for your
+Use the MIP 9.3.0 release checkout when available. Edit `my-values.yaml` for your
 installation, including image versions, ingress settings, storage classes, and
 external authentication. On microk8s set `cluster.managed: false`; on managed
 clusters set it to `true` and choose the appropriate managed storage class.

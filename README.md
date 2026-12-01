@@ -8,7 +8,7 @@ More information is available on the [MIP Website](https://ebrains.eu/data-tools
 # Table of Contents <!-- omit in toc --> 
 
 - [About MIP](#about-mip)
-- [9.2 Release](#mip-92-release--major-updates)
+- [MIP 9.3.0 release](#mip-930-release)
 - [What MIP Includes](#what-mip-includes)
 - [Deployment](#deployment)
 - [Federated Analysis Algorithms](#federated-analysis-algorithms)
@@ -27,58 +27,31 @@ federated statistical and machine-learning analyses across participating sites.
 This repository collects the technical, deployment, data-management, and
 architecture documentation needed to understand, deploy, and operate MIP.
 
-# MIP 9.2 Release – Major Updates
+# MIP 9.3.0 Release
 
-## Advanced data handling in the UI
-
-The redesigned Data Handling step makes advanced preparation part of the
-Experiment Studio workflow. Researchers can configure cohort filters,
-missing-value handling, outlier treatment, and transformations, then review
-summaries and charts of the prepared data before choosing an analysis.
-
-## More transformation options
-
-Researchers can create new categorical columns from filter-based rules, defining
-categories from conditions on existing variables. K-means is also available as
-a preprocessing option: a fitted clustering result can be reused to create a
-categorical cluster column for downstream analyses. These options extend the
-existing missing-value, outlier, and longitudinal transformations.
-
-## Revamped visualizations and simpler execution
-
-The Experiment Studio guides researchers through data exploration, preparation,
-algorithm configuration, execution, and results. Algorithm visualizations and
-result tables have been redesigned, with PDF reports and CSV exports. The
-updated dashboard supports experiment folders, search, and side-by-side result
-comparison.
-
-## Jupyter notebooks for federated research
-
-**Jupyter notebooks are a major new feature in MIP.** Researchers can open a
-JupyterLab workspace from the portal and build reproducible analyses in Python.
-The pre-installed `mip` client provides data discovery, filters, preprocessing,
-and algorithm execution through the platform backend. A welcome notebook,
-example analyses, and client documentation help researchers get started while
-patient-level records remain at the contributing sites.
-
-The new [mip-jupyter repository](https://github.com/Medical-Informatics-Platform/mip-jupyter/tree/0.2.1)
-provides the notebook workspace, Python client, and Jupyter images. Example notebooks
-live in the [mip-examples repository](https://github.com/Medical-Informatics-Platform/mip-examples).
-
-## Support agent for notebook creation and explanation
-
-The notebook workspace includes **Cohort Scout**, a support agent that helps
-researchers create and edit notebooks, explain analysis code and results, and
-navigate the MIP Python client. It is available through Jupyter AI when the
-assistant service is configured for the deployment.
-
-## Expanded analytics and supporting services
-
-Exaflow adds histogram-based quartile estimates, a binned Mann-Whitney U test,
-Standardized Mean Difference, and richer K-means reporting and preprocessing.
-The backend introduces analysis and specification endpoints and experiment
-folder management to support the revised workflow. The component releases are
-listed in [MIP building blocks](documentation/Components.md).
+- **Programmatic and AI-assisted access.** Install `mip-client` to discover
+  data and run federated analyses from Python on your own computer or server.
+  The `mip` command adds sign-in and catalog discovery, and `mip agent init`
+  sets up a workspace for an AI assistant. [MIP Python client guide](documentation/notebooks.md#use-mip-from-your-own-computer)
+- **Analysis Studio and Analyses Dashboard.** Explore variables and review
+  prepared data in the studio, inspect updated charts and tables, and organize
+  saved analyses into studies and analysis groups. API integrations use the
+  `/services/analyses` and `/services/studies` endpoints. [Component versions and API links](documentation/Components.md)
+- **PCA and K-means preprocessing.** The new PCA Column Creator makes
+  principal component scores available as numerical inputs to downstream
+  analyses. The K-means Column Creator can now fit a model directly or reuse
+  an existing fit to assign cluster labels. [Federated algorithms and preprocessing](documentation/algorithms.md#preprocessing)
+- **Clearer analysis errors.** Analysis messages distinguish invalid input
+  and insufficient data from execution failures. Service errors distinguish
+  an unavailable submission path from a run that exceeds the reply timeout.
+  [Analysis error handling](documentation/Architecture.md#analysis-errors)
+- **RabbitMQ and simpler Exaflow deployment.** The backend submits analyses
+  and receives results through RabbitMQ. Exaflow's controller coordinates a
+  single type of worker, removing the dedicated global worker and its resource
+  requirements. [Kubernetes upgrade guide](deployment/kubernetes/README.md#upgrading-from-92x)
+- **Notebook operator.** Kubernetes deployments can delegate notebook pod and
+  volume creation to the MIP notebook operator. Its optional HTTPS spawn API
+  lets JupyterHub do this without Kubernetes API access. [Notebook operator guide](documentation/notebook-operator.md)
 
 # What MIP Includes
 
@@ -100,7 +73,7 @@ The algorithm documentation describes the available federated analyses and links
 to the underlying Exaflow analytic engine documentation.
 
 - [Available federated analysis algorithms](documentation/algorithms.md)
-- [Exaflow Analytic Engine](https://github.com/madgik/exaflow/tree/1.2.1)
+- [Exaflow Analytic Engine](https://github.com/madgik/exaflow/tree/1.4.0)
 
 # Jupyter Notebooks and Support Agent
 
@@ -109,14 +82,14 @@ pipelines, run federated algorithms, and document results alongside Python code.
 Cohort Scout can assist with notebook creation and explanation.
 
 - [Notebook getting-started guide](documentation/notebooks.md)
-- [MIP Jupyter workspace and Python client](https://github.com/Medical-Informatics-Platform/mip-jupyter/tree/0.2.1)
+- [MIP Jupyter workspace and Python client](https://github.com/Medical-Informatics-Platform/mip-jupyter/tree/0.3.0)
 - [MIP example notebooks](https://github.com/Medical-Informatics-Platform/mip-examples)
 
 # Data Management
 
 Data providers prepare and validate source datasets and metadata before upload.
-Researchers configure filters and transformations per analysis in the Experiment
-Studio or notebook pipelines; these operations do not rewrite uploaded files.
+Researchers configure filters and transformations per analysis in the Analysis
+Studio or notebook pipelines.
 
 - [Dataset onboarding: Data Management Guide](documentation/MIP_Data_management_documentation.md)
 

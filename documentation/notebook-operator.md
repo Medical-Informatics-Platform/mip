@@ -37,7 +37,7 @@ Shipped by the chart in this repository (`deployment/kubernetes`), synced by Arg
 
 ```yaml
 spec:
-  image: hbpmip/mip-jupyter:0.0.1_candidate
+  image: hbpmip/mip-jupyter:0.3.0
   imagePullPolicy: IfNotPresent
   resources: {requests: {cpu: 500m, memory: 1G}, limits: {cpu: "1", memory: 4G}}
   storage:

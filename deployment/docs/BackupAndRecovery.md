@@ -1,6 +1,6 @@
 # Backup and Recovery
 
-This guide covers the MIP 9.2.1 Kubernetes web and notebook stack and the
+This guide covers the MIP 9.3.0 Kubernetes web and notebook stack and the
 Exaflow data held by participating sites. Persistent data can reside on several
 nodes or in managed storage. Back up the actual PVCs and site data, together
 with the configuration needed to recover them.
@@ -15,21 +15,24 @@ custom deployments for additional volumes and external services.
 | Platform PostgreSQL database `portal` | `platform-backend-db-claim0`, mounted at `/var/lib/postgresql` in the `platform-backend-db` container | Database dump plus roles; alternatively, a tested PostgreSQL physical backup procedure. |
 | Backend application files | `platform-backend-claim0`, mounted at `/opt/platform/api` | Storage snapshot or offline archive. |
 | Backend logs | `platform-backend-logs-claim0`, mounted at `/var/log/platform-backend` | Retain according to the installation's audit policy. |
+| RabbitMQ queues and broker state | `data-exaflow-rabbitmq-0`, mounted at `/var/lib/rabbitmq` in the `exaflow-rabbitmq` StatefulSet | Storage snapshot with the broker stopped. Record the broker identity, configuration, and image version needed to restore the volume. |
 | JupyterHub database and local state | `jupyterhub-claim0`, mounted at `/srv/jupyterhub` | Snapshot or archive with the Hub stopped, including its database and cookie secret files. |
 | Users' notebooks and files | Separate user home PVCs mounted at `/home/jovyan`; workspaces are under `/home/jovyan/work` | Snapshot or archive each home after stopping its notebook server. |
 | Exaflow input data | Each site's CSV/data-model folders on hostPath storage or CSV PVCs | Site-local backups of CSVs, `CDEsMetadata.json`, and other required dataset assets. |
 | Configuration and credentials | Helm overrides, image versions, ConfigMaps, Kubernetes Secrets, and externally managed settings | Protected configuration backup and secret-manager recovery procedure. |
 
-Include `mip-secret`, `keycloak-credentials`, `jupyterhub-crypt`, and TLS
-credentials, plus any registry or operator-specific secrets used by the
-installation. The Hub crypt key must match the backed-up Hub auth state.
+Include `mip-secret`, `exaflow-rabbitmq`, `keycloak-credentials`,
+`jupyterhub-crypt`, and TLS credentials, plus any registry or operator-specific
+secrets used by the installation. The Hub crypt key must match the backed-up
+Hub auth state.
 Coordinate recovery of the external Keycloak realm and clients with its owner.
 For operator-based notebook spawning, retain the operator/CRD versions and
 NotebookProfile configuration as well.
 
-Exaflow's current workers build DuckDB files on `emptyDir` volumes. These files
-are rebuilt from source datasets, rather than treated as durable backups.
-In-flight analyses and aggregation contexts are transient and must be rerun.
+Exaflow's workers rebuild their DuckDB files on `emptyDir` volumes from source
+datasets. In-flight execution and aggregation state are transient. Restored
+RabbitMQ messages can be redelivered, so reconcile queued and completed analyses
+before resubmitting work.
 
 ## Prepare a consistent backup
 
@@ -38,17 +41,17 @@ In-flight analyses and aggregation contexts are transient and must be rerun.
    versions. Choose the retention period and acceptable data-loss window for
    the installation.
 2. Schedule a maintenance window. Pause ingress or otherwise block new web and
-   notebook requests, allow active analyses to finish, and stop all user
-   notebook servers. Suspend GitOps/operator reconciliation where needed so
+   notebook requests, let queued and active analyses finish, and stop all
+   user notebook servers. Suspend GitOps/operator reconciliation where needed so
    stopped services are not recreated during the backup.
 3. Stop the JupyterHub workload before copying its state. Quiesce backend
    application writes while keeping PostgreSQL running for a logical dump.
    The backend and PostgreSQL share one Deployment/pod in this chart: scaling
    `platform-backend` to zero stops both, so take the dump before scaling it
    down. Include other API clients when blocking writes.
-4. Back up PostgreSQL, then snapshot/archive backend files, Hub state, and every
-   notebook home while their writers are stopped. Coordinate site dataset
-   backups with data managers and pause any dataset updates during capture.
+4. Back up PostgreSQL, then snapshot/archive backend files, the RabbitMQ PVC,
+   Hub state, and every notebook home while their writers are stopped. Coordinate
+   site dataset backups with data managers and pause dataset updates during capture.
 5. Store configuration, secret recovery material, and the inventory with the
    backup set. Encrypt backups, restrict access, and keep a copy independent
    of the live storage. Clinical datasets stay within each site's governance
@@ -120,7 +123,7 @@ capture notebook files or Kubernetes configuration.
    data models and datasets are available.
 7. Stop the temporary PostgreSQL recovery workload before starting the regular
    stack with its restored PVC. Start the backend and Hub with external access
-   still restricted. Confirm login, saved experiments and folders, and access
+   still restricted. Confirm login, saved analyses and studies, and access
    permissions. Open a user's notebook and check saved files and
    `mip.Client.from_env()`. Run a representative analysis from the portal and
    a notebook.

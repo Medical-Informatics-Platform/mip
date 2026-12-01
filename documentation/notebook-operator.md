@@ -1,8 +1,10 @@
 # Notebook operator
 
-JupyterHub no longer creates pods or PVCs. It creates a `Notebook` custom
-resource; the MIP notebook operator (`operator/`, Operator SDK `go/v4`) turns it
-into a pod and a PVC from a `NotebookProfile` the hub cannot edit.
+The MIP notebook operator provisions a pod and PVC from a `Notebook` custom
+resource and its `NotebookProfile`. With `jupyterhub.spawner: operator`, the hub
+creates the custom resource directly. With `jupyterhub.spawner: operator-api`,
+the hub calls the operator's HTTPS spawn API without Kubernetes API access.
+The Helm chart defaults to `kubespawner`. [Kubernetes configuration](../deployment/kubernetes/README.md#configuration)
 
 ## Why
 

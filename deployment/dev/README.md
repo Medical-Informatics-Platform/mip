@@ -67,7 +67,7 @@
 
 For source CSVs, data-model metadata, and dataset validation, follow the
 [Data Management Guide](../../documentation/MIP_Data_management_documentation.md).
-Configure per-analysis filters and transformations in the Experiment Studio or
+Configure per-analysis filters and transformations in the Analysis Studio or
 notebook pipelines.
 The development setup exposes JupyterLab directly; portal-integrated JupyterHub
 and authenticated notebook spawning are covered by the

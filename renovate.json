@@ -54,6 +54,29 @@
       ]
     },
     {
+      "description": "golang is only the build stage and is pinned to a full Go version: a new digest for the same version is a rebuild of the build environment and changes nothing that ships. New Go releases still come as version updates",
+      "enabled": false,
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "golang"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ]
+    },
+    {
+      "allowedVersions": "/^1\\.27\\.\\d+$/",
+      "description": "Stay on Go 1.27, the go directive in operator/go.mod: propose its patch releases only. A new Go minor is a deliberate change, made by hand together with go.mod",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "golang"
+      ]
+    },
+    {
       "description": "Cooldown: only propose releases at least 7 days old, so yanked or compromised releases never reach a PR",
       "matchDatasources": [
         "github-release-attachments",

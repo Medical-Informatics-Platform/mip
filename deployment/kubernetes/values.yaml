@@ -19,7 +19,7 @@ engines:
       replyTimeout: ""
       publishTimeout: ""
 mip:
-  version: 9.3.0
+  version: 9.3.1
 platform-ui:
   image:
     repository: hbpmip/platform-ui

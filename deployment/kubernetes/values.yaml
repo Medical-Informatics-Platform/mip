@@ -145,7 +145,7 @@ rabbitmq:
   existingSecret: exaflow-rabbitmq
   image:
     repository: rabbitmq
-    tag: "4.4.1"
+    tag: "4.4.2"
   persistence:
     size: 4Gi
   # 512Mi request / 2Gi limit so the quorum Raft WAL, a 32MiB message and

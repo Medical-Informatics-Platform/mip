@@ -14,7 +14,7 @@ services:
         ipv4_address: 172.28.0.13
 
   rabbitmq:
-    image: rabbitmq:4.4.1
+    image: rabbitmq:4.4.2
     environment:
       RABBITMQ_DEFAULT_USER: mip
       RABBITMQ_DEFAULT_PASS: mip

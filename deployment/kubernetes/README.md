@@ -197,7 +197,7 @@ Upgrade notes:
    HTTP `403` when opening a notebook.
 4. Create the shared `exaflow-rabbitmq` Secret and deploy the charts in the same
    maintenance window. Use Exaflow 1.4.0, platform-backend 11.0.1, platform-ui
-   3.1.1, and mip-jupyter 0.3.0 together. Bring up the broker before validating
+   3.1.2, and mip-jupyter 0.3.0 together. Bring up the broker before validating
    Exaflow and check that `GET /healthcheck/rabbitmq` returns `consuming: true`.
    [Broker setup](#analyses-through-rabbitmq)
 5. Migrate external clients from `/services/experiments` to the new
@@ -342,7 +342,7 @@ sudo chown -R mipadmin:mipadmin /opt/mip
 cp /opt/mip/deployment/kubernetes/values.yaml /opt/mip/deployment/kubernetes/my-values.yaml
 ```
 
-Use the MIP 9.3.1 release checkout. Edit `my-values.yaml` for your
+Use the MIP 9.3.2 release checkout. Edit `my-values.yaml` for your
 installation, including image versions, ingress settings, storage classes, and
 external authentication. On microk8s set `cluster.managed: false`; on managed
 clusters set it to `true` and choose the appropriate managed storage class.

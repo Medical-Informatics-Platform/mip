@@ -8,6 +8,7 @@ More information is available on the [MIP Website](https://ebrains.eu/data-tools
 # Table of Contents <!-- omit in toc --> 
 
 - [About MIP](#about-mip)
+- [MIP 9.3.2 release](#mip-932-release)
 - [MIP 9.3.1 release](#mip-931-release)
 - [MIP 9.3.0 release](#mip-930-release)
 - [What MIP Includes](#what-mip-includes)
@@ -27,6 +28,13 @@ federated statistical and machine-learning analyses across participating sites.
 
 This repository collects the technical, deployment, data-management, and
 architecture documentation needed to understand, deploy, and operate MIP.
+
+# MIP 9.3.2 Release
+
+Platform UI 3.1.2 displays an explicit privacy empty-state message when all
+histogram bins are masked below the privacy threshold in Data Exploration
+and Data Handling.
+[Component versions](documentation/Components.md) · [Platform UI release notes](https://github.com/Medical-Informatics-Platform/platform-ui/releases/tag/3.1.2)
 
 # MIP 9.3.1 Release
 
